@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1",
+  "id": "D-004",
+  "statement": "결정 저장소는 덧붙이기만 하는 JSONL 파일로 바꾼다",
+  "rationale": "대체된 결정도 지우지 않고 이력으로 남겨야 하며, 사람이 diff로 읽을 수 있어야 한다",
+  "alternatives": [{"option": "SQLite 유지", "reason_rejected": "git diff로 변경 이력을 읽기 어려움"}],
+  "scope": {"files": ["decision_memory/store.py"], "commits": ["a1b2c3d"]},
+  "evidence": [{"source": "conversation", "locator": "impl-session:turn 7", "quote": "저장은 append-only JSONL로 합시다"}],
+  "status": "accepted",
+  "relations": [{"type": "supersedes", "target": "D-001"}],
+  "confidence": 0.9,
+  "reviewer": "owner",
+  "created_at": "2026-12-01T20:45:00+09:00"
+}

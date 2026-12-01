@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1",
+  "id": "D-001",
+  "statement": "결정 저장소는 SQLite 파일 하나로 둔다",
+  "rationale": "로컬에서 별도 서버 없이 조회할 수 있고 트랜잭션을 지원한다",
+  "alternatives": [{"option": "PostgreSQL", "reason_rejected": "단일 사용자 로컬 도구에 서버 운영 부담이 큼"}],
+  "scope": {"files": ["decision_memory/store.py"]},
+  "evidence": [{"source": "conversation", "locator": "planning-session:turn 12", "quote": "저장소는 일단 SQLite로 가죠"}],
+  "status": "superseded",
+  "confidence": 0.8,
+  "reviewer": "owner",
+  "created_at": "2026-11-08T21:10:00+09:00"
+}

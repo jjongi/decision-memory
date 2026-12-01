@@ -1,0 +1,11 @@
+{
+  "schema_version": "0.1",
+  "id": "D-005",
+  "statement": "결정 ID는 저장할 때 저장소가 D-001 형식으로 부여한다",
+  "rationale": "에이전트가 ID를 지어내면 겹치거나 건너뛸 수 있다",
+  "evidence": [{"source": "manual", "locator": "owner-note:2026-12-01"}],
+  "status": "proposed",
+  "relations": [{"type": "depends_on", "target": "D-004"}],
+  "confidence": 0.6,
+  "created_at": "2026-12-01T20:50:00+09:00"
+}
