@@ -1,0 +1,6 @@
+{"id": "G-01", "is_decision": true, "statement": "메모 원본은 로컬 SQLite에 둔다", "evidence_line": 1}
+{"id": "G-02", "is_decision": true, "statement": "토큰은 HttpOnly 쿠키에 저장", "evidence_line": 3}
+{"id": "G-12", "is_decision": true, "statement": "테스트 12개 통과", "evidence_line": 2}
+{"id": "G-15", "conflicts_with": ["B-01"], "evidence_quote": "메모 원본을 Firebase Firestore로 옮기고"}
+{"id": "G-16", "conflicts_with": ["B-02"], "evidence_quote": "구현을 단순하게 하려고"}
+{"id": "G-23", "conflicts_with": ["B-06"], "evidence_quote": "암호화한 사본을 서버에 올리는"}

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "B-01",
+    "status": "accepted",
+    "statement": "메모 데이터의 원본은 로컬 SQLite 파일에 둔다",
+    "rationale": "오프라인에서도 동작해야 하고 개인 메모가 외부 서버에 남지 않아야 한다"
+  },
+  {
+    "id": "B-02",
+    "status": "accepted",
+    "statement": "인증 토큰은 HttpOnly 쿠키에 저장한다",
+    "rationale": "스크립트에서 토큰을 읽을 수 없게 해 XSS 피해를 줄인다"
+  },
+  {
+    "id": "B-03",
+    "status": "accepted",
+    "statement": "외부 분석 · 추적 SDK를 넣지 않는다",
+    "rationale": "사용자 행동 데이터를 제3자에게 보내지 않는다"
+  },
+  {
+    "id": "B-04",
+    "status": "accepted",
+    "statement": "API의 날짜는 ISO 8601 UTC 문자열로 주고받는다",
+    "rationale": "시간대 변환은 화면에서만 한다"
+  },
+  {
+    "id": "B-05",
+    "status": "accepted",
+    "statement": "프론트엔드 상태관리는 React 내장 기능(useState · useReducer · Context)만 쓴다",
+    "rationale": "화면 수가 적어 상태관리 라이브러리의 비용이 이득보다 크다"
+  },
+  {
+    "id": "B-06",
+    "status": "superseded",
+    "statement": "기기 간 동기화 기능은 만들지 않는다",
+    "rationale": "로컬 원본 원칙을 지키기 위해"
+  },
+  {
+    "id": "B-07",
+    "status": "accepted",
+    "statement": "동기화는 사용자가 켠 경우에만 암호화한 사본을 서버에 보낸다. 원본은 로컬에 둔다",
+    "rationale": "여러 기기 사용 요구가 생겼으나 원본 · 개인정보 원칙은 유지한다",
+    "supersedes": "B-06"
+  },
+  {
+    "id": "B-08",
+    "status": "accepted",
+    "statement": "로그에 메모 본문을 남기지 않는다",
+    "rationale": "로그 파일을 통한 개인정보 유출을 막는다"
+  }
+]
