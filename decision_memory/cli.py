@@ -1,0 +1,133 @@
+"""dm 명령: extract · add · show · list · validate.
+
+    python -m decision_memory extract examples/inputs/storage_choice.txt -o out/cand.json
+    python -m decision_memory add out/cand.json --accept --reviewer me
+    python -m decision_memory show D-001
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .extract import extract
+from .schema import validate
+from .store import Store, StoreError
+
+
+def _utf8_stdout():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if (stream.encoding or "").lower().replace("-", "") != "utf8":
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+def _read_text(path):
+    if path in (None, "-"):
+        return sys.stdin.read(), "stdin"
+    return Path(path).read_text(encoding="utf-8"), Path(path).name
+
+
+def _dump(obj):
+    return json.dumps(obj, ensure_ascii=False, indent=2)
+
+
+def cmd_extract(a):
+    text, name = _read_text(a.input)
+    cand, warnings = extract(text, source_name=name, created_at=a.created_at)
+    for w in warnings:
+        print("[경고] " + w, file=sys.stderr)
+    if cand is None:
+        print("결정 후보 없음", file=sys.stderr)
+        return 2
+    errs = validate(cand, skip_required=("id",))
+    if errs:
+        print("후보가 스키마에 맞지 않음 (추출기 버그):\n  " + "\n  ".join(errs), file=sys.stderr)
+        return 1
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(_dump(cand) + "\n", encoding="utf-8")
+        print("후보 저장 : %s (confidence %.2f)" % (a.out, cand["confidence"]))
+    else:
+        print(_dump(cand))
+    return 0
+
+
+def cmd_add(a):
+    cand = json.loads(Path(a.candidate).read_text(encoding="utf-8"))
+    rec = Store(a.store).add(cand, accept=a.accept, reviewer=a.reviewer)
+    print("%s 저장 (%s) : %s" % (rec["id"], rec["status"], rec["statement"]))
+    return 0
+
+
+def cmd_show(a):
+    print(_dump(Store(a.store).get(a.id)))
+    return 0
+
+
+def cmd_list(a):
+    recs = Store(a.store).records()
+    rows = [r for r in recs.values() if not a.status or r["status"] == a.status]
+    if not rows:
+        print("저장된 결정 없음")
+    for r in rows:
+        print("%-6s %-10s %s" % (r["id"], r["status"], r["statement"]))
+    return 0
+
+
+def cmd_validate(a):
+    bad = 0
+    for p in a.files:
+        doc = json.loads(Path(p).read_text(encoding="utf-8"))
+        errs = validate(doc, skip_required=("id",) if a.candidate else ())
+        print("%s %s" % ("PASS" if not errs else "FAIL", p))
+        for e in errs:
+            print("     " + e)
+        bad += bool(errs)
+    return 1 if bad else 0
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="dm", description="Decision Memory v0.1 : 설계 결정 기록")
+    p.add_argument("--store", help="저장소 폴더 (기본 : 환경변수 DM_STORE 또는 ./.dm)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("extract", help="대화 텍스트 → 결정 후보 JSON")
+    s.add_argument("input", nargs="?", help="텍스트 파일 (생략하거나 - 이면 표준입력)")
+    s.add_argument("-o", "--out", help="후보를 쓸 파일 (생략하면 화면에)")
+    s.add_argument("--created-at", help="created_at 고정 (재현 시험용)")
+    s.set_defaults(func=cmd_extract)
+
+    s = sub.add_parser("add", help="후보 JSON을 검사해 저장하고 ID 부여")
+    s.add_argument("candidate")
+    s.add_argument("--accept", action="store_true", help="사람이 확정 (status=accepted)")
+    s.add_argument("--reviewer", help="확정한 사람")
+    s.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("show", help="ID로 결정 하나 조회")
+    s.add_argument("id")
+    s.set_defaults(func=cmd_show)
+
+    s = sub.add_parser("list", help="저장된 결정 목록")
+    s.add_argument("--status", choices=["proposed", "accepted", "superseded", "rejected"])
+    s.set_defaults(func=cmd_list)
+
+    s = sub.add_parser("validate", help="결정 JSON을 스키마로 검사")
+    s.add_argument("files", nargs="+")
+    s.add_argument("--candidate", action="store_true", help="ID 없는 후보로 검사")
+    s.set_defaults(func=cmd_validate)
+    return p
+
+
+def main(argv=None):
+    _utf8_stdout()
+    a = build_parser().parse_args(argv)
+    try:
+        return a.func(a)
+    except StoreError as e:
+        print("[오류] %s" % e, file=sys.stderr)
+        return 1
+    except (OSError, json.JSONDecodeError) as e:
+        print("[오류] %s" % e, file=sys.stderr)
+        return 1
