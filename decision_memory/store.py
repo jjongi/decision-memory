@@ -48,7 +48,10 @@ class Store:
         recs = {}
         for ev in self.events():
             if ev.get("ev") == "add":
-                recs[ev["record"]["id"]] = ev["record"]
+                rec = ev.get("record")
+                if not isinstance(rec, dict) or "id" not in rec:
+                    raise StoreError("%s 의 seq %s 사건에 record.id 가 없음 (저장소 파일이 손상됨)" % (self.path, ev.get("seq")))
+                recs[rec["id"]] = rec
         return recs
 
     def get(self, decision_id):
@@ -63,8 +66,15 @@ class Store:
 
     def add(self, candidate, accept=False, reviewer=None):
         """후보를 검사하고 ID를 붙여 저장한다. 저장된 레코드를 돌려준다."""
+        if not isinstance(candidate, dict):
+            raise StoreError("후보는 JSON 객체여야 함")
         if "id" in candidate:
             raise StoreError("후보에 id가 있음 : ID는 저장소가 붙임")
+        if candidate.get("status") != "proposed":
+            raise StoreError("후보의 status는 proposed여야 함 (받은 값 %r). 확정은 --accept --reviewer 로만 함"
+                             % candidate.get("status"))
+        if "reviewer" in candidate:
+            raise StoreError("후보에 reviewer가 있음 : 승인자는 --accept --reviewer 로만 남김")
         errs = validate(candidate, skip_required=("id",))
         if errs:
             raise StoreError("후보가 스키마에 맞지 않음:\n  " + "\n  ".join(errs))

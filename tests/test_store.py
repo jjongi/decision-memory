@@ -44,6 +44,23 @@ class StoreTest(unittest.TestCase):
             self.store.add(dict(CAND, id="D-777"))
         self.assertEqual(self.store.records(), {})
 
+    def test_candidate_cannot_self_approve(self):
+        """Inspection F-01 : 후보 JSON의 status · reviewer로 승인을 건너뛸 수 없음."""
+        for status in ("accepted", "superseded", "rejected"):
+            with self.assertRaises(StoreError):
+                self.store.add(dict(CAND, status=status))
+        with self.assertRaises(StoreError):
+            self.store.add(dict(CAND, reviewer="someone"))
+        with self.assertRaises(StoreError):
+            self.store.add(["not", "a", "dict"])
+        self.assertEqual(self.store.records(), {})
+
+    def test_broken_event_line_is_reported(self):
+        self.store.dir.mkdir(parents=True)
+        self.store.path.write_text('{"ev": "add", "seq": 1}\n', encoding="utf-8")
+        with self.assertRaises(StoreError):
+            self.store.records()
+
     def test_relation_target_must_exist(self):
         with self.assertRaises(StoreError):
             self.store.add(dict(CAND, relations=[{"type": "supersedes", "target": "D-001"}]))

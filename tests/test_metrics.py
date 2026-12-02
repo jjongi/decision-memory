@@ -30,6 +30,20 @@ class MetricsTest(unittest.TestCase):
         self.assertIsNone(res["conflict"]["precision"])
         self.assertEqual(res["conflict"]["recall"], 0.0)
 
+    def test_gamed_predictions_do_not_score(self):
+        """Inspection F-03 : 한 글자 문장 · 입력 전체 인용으로 만점을 받을 수 없음."""
+        gold = load_jsonl(ROOT / "golden/golden_v0.1.jsonl")
+        preds = []
+        for g in gold:
+            if g["type"] == "decision":
+                preds.append({"id": g["id"], "is_decision": True, "statement": "다",
+                              "evidence_line": g["label"]["evidence_line"]})
+            elif g["type"] == "conflict":
+                preds.append({"id": g["id"], "conflicts_with": g["label"]["conflicts_with"], "evidence_quote": g["input"]})
+        res = evaluate(gold, preds)
+        self.assertEqual(res["extraction"]["tp"], 0)
+        self.assertLess(res["grounding"]["rate"] or 0, 0.5)
+
     def test_similarity(self):
         self.assertEqual(similarity("토큰은 HttpOnly 쿠키에 저장", "토큰은 HttpOnly 쿠키에 저장한다"), 1.0)
         self.assertLess(similarity("다크 모드", "로그에 본문 금지"), 0.2)

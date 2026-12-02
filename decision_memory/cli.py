@@ -23,10 +23,41 @@ def _utf8_stdout():
             pass
 
 
+class InputError(Exception):
+    pass
+
+
+def _read_file(path):
+    """UTF-8(BOM 있어도 됨)로 읽는다. 다른 인코딩이면 안내하고 멈춤 (Inspection F-04)."""
+    raw = Path(path).read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    hint = ""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        hint = " (UTF-16 파일임. Windows PowerShell 5.1의 '>' 저장이 이렇게 됨)"
+    raise InputError("%s 를 UTF-8로 읽을 수 없음%s. 메모장 · VS Code에서 'UTF-8'로 다시 저장할 것" % (path, hint))
+
+
 def _read_text(path):
     if path in (None, "-"):
-        return sys.stdin.read(), "stdin"
-    return Path(path).read_text(encoding="utf-8"), Path(path).name
+        try:
+            sys.stdin.reconfigure(encoding="utf-8-sig", errors="strict")
+        except (AttributeError, ValueError):
+            pass
+        try:
+            return sys.stdin.read(), "stdin"
+        except UnicodeDecodeError:
+            raise InputError("표준입력을 UTF-8로 읽을 수 없음. 파일로 저장해 넘길 것")
+    return _read_file(path), Path(path).name
+
+
+def _read_json(path):
+    try:
+        return json.loads(_read_file(path))
+    except json.JSONDecodeError as e:
+        raise InputError("%s 가 올바른 JSON이 아님 : %s" % (path, e))
 
 
 def _dump(obj):
@@ -55,7 +86,7 @@ def cmd_extract(a):
 
 
 def cmd_add(a):
-    cand = json.loads(Path(a.candidate).read_text(encoding="utf-8"))
+    cand = _read_json(a.candidate)
     rec = Store(a.store).add(cand, accept=a.accept, reviewer=a.reviewer)
     print("%s 저장 (%s) : %s" % (rec["id"], rec["status"], rec["statement"]))
     return 0
@@ -79,7 +110,7 @@ def cmd_list(a):
 def cmd_validate(a):
     bad = 0
     for p in a.files:
-        doc = json.loads(Path(p).read_text(encoding="utf-8"))
+        doc = _read_json(p)
         errs = validate(doc, skip_required=("id",) if a.candidate else ())
         print("%s %s" % ("PASS" if not errs else "FAIL", p))
         for e in errs:
@@ -125,7 +156,7 @@ def main(argv=None):
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
-    except StoreError as e:
+    except (StoreError, InputError) as e:
         print("[오류] %s" % e, file=sys.stderr)
         return 1
     except (OSError, json.JSONDecodeError) as e:

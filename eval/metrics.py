@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 MATCH_THRESHOLD = 0.5  # 결정 문장 · 근거 인용이 "같다"고 볼 문자 bigram Jaccard 하한
+CONTAIN_MIN_RATIO = 0.6  # 한쪽이 다른 쪽을 포함할 때, 짧은 쪽이 긴 쪽의 60% 이상이어야 일치로 봄
 
 
 def load_jsonl(path):
@@ -16,11 +17,15 @@ def _norm(s):
 
 
 def similarity(a, b):
-    """공백 · 문장부호를 뺀 문자 bigram의 Jaccard."""
+    """공백 · 문장부호를 뺀 문자 bigram의 Jaccard.
+
+    한쪽이 다른 쪽을 포함하면 1.0으로 보되, 짧은 쪽이 긴 쪽 길이의 60% 이상일 때만이다.
+    (그러지 않으면 한 글자 예측이나 입력 전체를 인용한 예측이 만점을 받음 : Inspection F-03)
+    """
     a, b = _norm(a), _norm(b)
     if not a or not b:
         return 0.0
-    if a in b or b in a:
+    if (a in b or b in a) and min(len(a), len(b)) / max(len(a), len(b)) >= CONTAIN_MIN_RATIO:
         return 1.0
     A = {a[i:i + 2] for i in range(len(a) - 1)} or {a}
     B = {b[i:i + 2] for i in range(len(b) - 1)} or {b}
