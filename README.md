@@ -44,30 +44,60 @@ cd <저장소 폴더>
 ```
 
 ## 실행
+아래 명령은 Windows(cmd · PowerShell)와 macOS · Linux에서 같습니다. 한 줄씩 입력하세요.
+문서에서 `dm <명령>`이라고 쓴 것은 `python -m decision_memory <명령>`의 줄임말입니다.
+입력 텍스트 파일은 **UTF-8**로 저장해야 합니다 (다른 인코딩이면 안내 메시지를 내고 멈춥니다).
+
+1. 대화 텍스트에서 결정 후보 만들기
+
 ```
-# 1) 대화 → 결정 후보
 python -m decision_memory extract examples/inputs/storage_choice.txt -o out/cand.json
+```
 
-# 2) 저장 (사람이 확정)
+2. 사람이 확인하고 확정해서 저장하기 (`--accept` 없이 저장하면 proposed 상태로 남음)
+
+```
 python -m decision_memory add out/cand.json --accept --reviewer me
+```
 
-# 3) 조회
+3. 조회하기
+
+```
 python -m decision_memory show D-001
 python -m decision_memory list
 ```
 
-점검과 평가
+### 점검과 평가
+
+입력 → 후보 → 저장 → 조회를 3회 재현
+
 ```
-python scripts/demo.py                    # 입력→후보→저장→조회 3회 재현
-python scripts/check_dod.py               # 첫 마일스톤 기준 6개 자동 점검
-python -m unittest discover -s tests -t . # 단위 테스트
-python eval/predict_extractor.py -o out/pred.jsonl && python eval/evaluate.py out/pred.jsonl
+python scripts/demo.py
+```
+
+첫 마일스톤 기준 6개 자동 점검
+
+```
+python scripts/check_dod.py
+```
+
+단위 테스트
+
+```
+python -m unittest discover -s tests -t .
+```
+
+추출기 성능 재기 (결과는 [docs/eval_plan.md](docs/eval_plan.md#결과))
+
+```
+python eval/predict_extractor.py -o out/pred.jsonl
+python eval/evaluate.py out/pred.jsonl
 ```
 
 ## 로드맵
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | 스키마 · 골든셋 · 수직 슬라이스 · 평가 기반 | 완료 |
+| 1 | 스키마 · 골든셋 · 수직 슬라이스 · 평가 기반 | 완료 (추출 F1 0.71로 목표 0.75 미달 : [평가 결과](docs/eval_plan.md#결과)) |
 | 2 | 강의 Ledger(simple_ledger)의 결정을 읽어 오기 | 예정 |
 | 3 | 새 제안 ↔ 유효한 결정 충돌 검토 (근거 · 신뢰도) | 예정 |
 | 4 | 대체 승인 기록, 새 세션 재검사, 결과가 바뀐 이유 표시 | 예정 |
