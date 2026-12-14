@@ -9,6 +9,7 @@ import json
 import sys
 from pathlib import Path
 
+from .ledger import LedgerError, read_decisions
 from .extract import extract
 from .schema import validate
 from .store import Store, StoreError
@@ -119,6 +120,11 @@ def cmd_validate(a):
     return 1 if bad else 0
 
 
+def cmd_ledger(a):
+    print(_dump(read_decisions(a.input, active=a.active)))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="dm", description="Decision Memory v0.1 : 설계 결정 기록")
     p.add_argument("--store", help="저장소 폴더 (기본 : 환경변수 DM_STORE 또는 ./.dm)")
@@ -148,6 +154,10 @@ def build_parser():
     s.add_argument("files", nargs="+")
     s.add_argument("--candidate", action="store_true", help="ID 없는 후보로 검사")
     s.set_defaults(func=cmd_validate)
+    s = sub.add_parser("ledger", help="simple_ledger 원장의 결정을 읽기 전용으로 조회")
+    s.add_argument("input", nargs="?", default=".ledger/ledger.jsonl", help="UTF-8 Ledger 원장 파일")
+    s.add_argument("--active", action="store_true", help="원본 상태가 유효인 결정만 조회 (승인 아님)")
+    s.set_defaults(func=cmd_ledger)
     return p
 
 
@@ -156,7 +166,7 @@ def main(argv=None):
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
-    except (StoreError, InputError) as e:
+    except (StoreError, InputError, LedgerError) as e:
         print("[오류] %s" % e, file=sys.stderr)
         return 1
     except (OSError, json.JSONDecodeError) as e:
