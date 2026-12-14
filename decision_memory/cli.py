@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from .ledger import LedgerError, read_decisions
+from .review import ReviewError, review
 from .extract import extract
 from .schema import validate
 from .store import Store, StoreError
@@ -125,6 +126,27 @@ def cmd_ledger(a):
     return 0
 
 
+def cmd_review(a):
+    proposal = _read_file(a.input)
+    if a.ledger:
+        if a.store:
+            raise InputError("--store와 --ledger는 함께 지정할 수 없음")
+        records = read_decisions(a.ledger)
+        source, locator = "ledger", a.ledger
+    else:
+        store = Store(a.store)
+        if not store.path.is_file():
+            raise InputError("결정 저장소 파일이 없음: %s" % store.path)
+        records = list(store.records().values())
+        for rec in records:
+            errors = validate(rec)
+            if errors:
+                raise InputError("결정 스키마 오류: " + "; ".join(errors))
+        source, locator = "dm", str(store.path)
+    print(_dump(review(proposal, records, source, locator)))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="dm", description="Decision Memory v0.1 : 설계 결정 기록")
     p.add_argument("--store", help="저장소 폴더 (기본 : 환경변수 DM_STORE 또는 ./.dm)")
@@ -158,6 +180,10 @@ def build_parser():
     s.add_argument("input", nargs="?", default=".ledger/ledger.jsonl", help="UTF-8 Ledger 원장 파일")
     s.add_argument("--active", action="store_true", help="원본 상태가 유효인 결정만 조회 (승인 아님)")
     s.set_defaults(func=cmd_ledger)
+    s = sub.add_parser("review", help="새 제안과 유효 결정의 규칙 기반 충돌 검토 (읽기 전용)")
+    s.add_argument("input", help="UTF-8 제안 텍스트 파일")
+    s.add_argument("--ledger", help="DM 저장소 대신 읽을 Ledger 원장 파일")
+    s.set_defaults(func=cmd_review)
     return p
 
 
@@ -166,7 +192,7 @@ def main(argv=None):
     a = build_parser().parse_args(argv)
     try:
         return a.func(a)
-    except (StoreError, InputError, LedgerError) as e:
+    except (StoreError, InputError, LedgerError, ReviewError) as e:
         print("[오류] %s" % e, file=sys.stderr)
         return 1
     except (OSError, json.JSONDecodeError) as e:

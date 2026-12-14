@@ -3,8 +3,8 @@
 LLM 코딩 에이전트와 오래 작업할 때, **이미 승인한 설계 결정을 잊고 뒤집는 문제**를 막기 위한 도구입니다.
 결정을 "결정 · 근거 · 대안 · 영향 범위 · 증거 · 상태" 단위로 기록하고, 이후 새 제안이 그 결정과 어긋나면 근거와 함께 알려 주는 것이 목표입니다.
 
-> 현재 단계 : **첫 마일스톤 (v0.1)**. 결정 기록 · 저장 · 조회와 평가 기반, Ledger 읽기 전용 연동을 구현했습니다.
-> 충돌 검토, 대체 승인, 새 세션 재검사는 다음 단계입니다. → [로드맵](#로드맵)
+> 현재 단계 : **첫 마일스톤 (v0.1)**. 결정 기록 · 저장 · 조회와 평가 기반, Ledger 읽기 전용 연동과 규칙 기반 충돌 검토를 구현했습니다.
+> 대체 승인과 새 세션 재검사는 다음 단계입니다. → [로드맵](#로드맵)
 
 ## Why
 에이전트는 세션이 바뀌거나 컨텍스트가 압축되면 예전에 합의한 결정과 그 이유를 모릅니다.
@@ -99,7 +99,7 @@ python eval/evaluate.py out/pred.jsonl
 |---|---|---|
 | 1 | 스키마 · 골든셋 · 수직 슬라이스 · 평가 기반 | 완료 (추출 F1 0.71로 목표 0.75 미달 : [평가 결과](docs/eval_plan.md#결과)) |
 | 2 | 강의 Ledger(simple_ledger)의 결정을 읽어 오기 | 구현 (읽기 전용, 합성 원장 검증) |
-| 3 | 새 제안 ↔ 유효한 결정 충돌 검토 (근거 · 신뢰도) | 예정 |
+| 3 | 새 제안 ↔ 유효한 결정 충돌 검토 (근거 · 신뢰도) | 구현 (제한된 규칙, 합성 시나리오 검증) |
 | 4 | 대체 승인 기록, 새 세션 재검사, 결과가 바뀐 이유 표시 | 예정 |
 
 ## Ledger 결정 읽기 (로드맵 2단계)
@@ -134,3 +134,43 @@ python -m decision_memory ledger "C:/path/to/project/.ledger/ledger.jsonl" --act
 
 사람이 정한 범위: 읽기 전용, 원본 ID·상태·근거 보존, 자동 승인 금지.
 Agent가 수행한 작업: 파일 리더·CLI·합성 예시·테스트·사용법 작성.
+
+## 새 제안의 충돌 검토 (로드맵 3단계)
+
+제안을 UTF-8 텍스트 파일로 저장하고 실행합니다. 표준 라이브러리만 사용하며
+API Key가 필요 없습니다. 포함된 Ledger 합성 예시를 이용한 실행:
+
+```
+python -m decision_memory review examples/inputs/proposal.txt --ledger examples/inputs/review_ledger.jsonl
+```
+
+DM 저장소는 `accepted`, Ledger는 원본 상태가 `유효`인 결정만 비교합니다.
+Ledger의 유효 상태를 사람의 승인으로 변환하지 않습니다. 두 출처를 섞지 않습니다.
+
+```
+python -m decision_memory review proposal.txt
+python -m decision_memory --store path/to/.dm review proposal.txt
+python -m decision_memory review proposal.txt --ledger path/to/.ledger/ledger.jsonl
+```
+
+`--store`와 `--ledger`를 동시에 명시하면 오류입니다. `--ledger`가 있으면 DM_STORE
+환경변수를 사용하지 않습니다. 없는 DM 저장소는 오류로 알리고 생성하지 않습니다.
+
+| JSON result | 의미 |
+|---|---|
+| conflict_candidate | 지원 규칙에서 명시적 위반·변경과 행동 의도를 탐지함. 최종 확정은 사람이 함 |
+| needs_review | 관련 표현은 있지만 인용·조건·범위·의도 등이 불확실함 |
+| no_detection | 지원 규칙의 탐지 없음. 충돌 없음의 보증이 아님 |
+
+초기 규칙은 `표준 라이브러리만` 대비 외부 패키지 설치, 자동 차단 금지 대비
+충돌 자동 차단, JSONL/SQLite 저장소 대비 다른 저장 방식으로 변경하는 표현입니다.
+같은 키워드만 있으면 충돌 후보로 올리지 않습니다. 명확한 행동 부정은 제외하고,
+그 밖의 부정·인용·조건 또는 파일·마일스톤·테스트 범위가 있으면 검토를 보류합니다.
+
+출력의 `findings`에는 출처·원본 ID·상태·결정 문장·이유·원본 근거와
+제안의 정확한 구절·줄 번호·적용 규칙이 있습니다. `high`/`medium`은 규칙 근거의
+강도를 나타내며 확률이 아닙니다. `checked_decisions`는 유효 결정 수이며,
+`unsupported_decision_ids`는 판정 규칙이 없는 결정입니다. 경고가 있어도 종료 코드는
+0입니다. 입력 오류만 1이며 자동 차단·승인·원장 변경·외부 호출을 하지 않습니다.
+
+검증과 한계는 [3단계 검증 기록](docs/milestone3.md)에 있습니다.
