@@ -44,13 +44,44 @@ docs/              문제 정의 · 스키마 · 평가 계획 · 리스크 · �
 ```
 
 ## 설치
-- Python 3.9 이상 (Windows는 `python`, macOS · Linux는 `python3`로 바꿔 입력)
-- 설치할 패키지 없음
+- Git, Python 3.9 이상이 필요합니다.
+- Python 표준 라이브러리만 사용하므로 pip 설치나 API Key는 필요 없습니다.
+- Windows는 `python`, macOS · Linux는 아래 명령의 `python`을 `python3`로 바꿔 입력하세요.
+
+먼저 터미널에서 버전을 확인합니다. Python 버전이 3.9 이상이어야 합니다.
 
 ```
-git clone <이 저장소 주소>
-cd <저장소 폴더>
+git --version
+python --version
 ```
+
+새 작업 폴더에서 아래 명령을 실행한 뒤, 이후 명령은 모두 `decision-memory` 폴더 안에서 실행합니다.
+
+```
+git clone https://github.com/jjongi/decision-memory.git
+cd decision-memory
+```
+
+### Windows에서 python이 실행되지 않을 때
+
+`python --version`에서 파일 접근 오류가 나거나 Microsoft Store가 열리면 실행 별칭이
+선택됐을 수 있습니다. `where.exe python`으로 확인하세요. `WindowsApps` 경로만 나오면
+실제 Python 설치 폴더가 PATH에 잡히지 않은 상태일 수 있습니다.
+
+사용자 기본 위치에 이미 설치한 Python이 있다면 **PowerShell에서만** 아래를 실행해
+현재 터미널의 PATH를 설정할 수 있습니다. 설치하지 않거나 시스템 설정을 바꾸지는 않습니다.
+
+```powershell
+$pythonExe = Get-ChildItem -Path "$env:LOCALAPPDATA\Programs\Python\Python*\python.exe", "$env:USERPROFILE\AppData\Local\Programs\Python\Python*\python.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($null -eq $pythonExe) { throw "Python 설치를 찾지 못했습니다. Python 3.9 이상을 설치하고 Add python.exe to PATH를 선택하세요." }
+$env:Path = $pythonExe.DirectoryName + ";" + $env:Path
+python --version
+```
+
+여전히 실행되지 않거나 위 위치에 Python이 없다면 Python 설치·수정 화면에서
+`Add python.exe to PATH`를 선택하고 새 터미널을 여세요. 다른 위치에 설치했다면
+그 설치 폴더를 PATH에 추가하세요. `py -3`도 모든 환경에서 동작하는 것은 아닙니다.
+버전 확인이 성공한 뒤 아래 실행 예제를 진행합니다.
 
 ## 실행
 아래 명령은 Windows(cmd · PowerShell)와 macOS · Linux에서 같습니다. 한 줄씩 입력하세요.
@@ -122,7 +153,8 @@ python -m decision_memory ledger examples/inputs/ledger.jsonl
 python -m decision_memory ledger examples/inputs/ledger.jsonl --active
 ```
 
-실제 Ledger가 있는 프로젝트에서는 다음처럼 원장 경로를 지정합니다.
+아래는 경로를 자신의 실제 Ledger 원장 경로로 바꿔야 하는 사용 형식입니다.
+clone만 한 상태에서는 그 원장이 없으므로 위의 포함된 합성 예시를 먼저 실행하세요.
 경로를 생략하면 현재 폴더의 `.ledger/ledger.jsonl`을 읽습니다.
 
 ```
@@ -155,6 +187,15 @@ python -m decision_memory review examples/inputs/proposal.txt --ledger examples/
 
 DM 저장소는 `accepted`, Ledger는 원본 상태가 `유효`인 결정만 비교합니다.
 Ledger의 유효 상태를 사람의 승인으로 변환하지 않습니다. 두 출처를 섞지 않습니다.
+
+위 실행 절차에서 `.dm` 저장소를 만든 경우에는 다음 포함된 제안 파일로 실행할 수 있습니다.
+
+```
+python -m decision_memory review examples/inputs/proposal.txt
+```
+
+아래는 사용자 파일을 지정하는 형식입니다. `proposal.txt`는 직접 만든 UTF-8 제안 파일로,
+`path/to/...`는 실제 원장 경로로 바꾸세요. clone에 이 파일과 경로가 포함돼 있지는 않습니다.
 
 ```
 python -m decision_memory review proposal.txt
