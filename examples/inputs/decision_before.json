@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1",
+  "statement": "결정 저장소는 JSONL 파일로 둔다",
+  "rationale": "변경 이력을 쉽게 검토하기 위해",
+  "evidence": [
+    {
+      "source": "manual",
+      "locator": "synthetic:milestone4"
+    }
+  ],
+  "status": "proposed",
+  "created_at": "2026-12-15T10:00:00+09:00"
+}

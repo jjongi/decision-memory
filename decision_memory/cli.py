@@ -14,6 +14,7 @@ from .review import ReviewError, review
 from .extract import extract
 from .schema import validate
 from .store import Store, StoreError
+from .sessions import make_snapshot, save_snapshot, recheck
 
 
 def _utf8_stdout():
@@ -143,7 +144,26 @@ def cmd_review(a):
             if errors:
                 raise InputError("결정 스키마 오류: " + "; ".join(errors))
         source, locator = "dm", str(store.path)
-    print(_dump(review(proposal, records, source, locator)))
+    if a.save_review:
+        snapshot = make_snapshot(proposal, source, locator)
+        save_snapshot(snapshot, a.save_review)
+        result = snapshot["result"]
+    else:
+        result = review(proposal, records, source, locator)
+    print(_dump(result))
+    return 0
+
+
+def cmd_supersede(a):
+    rec = Store(a.store).supersede(a.target, _read_json(a.candidate), a.reviewer, a.reason)
+    print(_dump(rec))
+    return 0
+
+
+def cmd_recheck(a):
+    if a.store:
+        raise InputError("재검사는 스냅샷의 원장 경로를 사용하므로 --store를 지정할 수 없음")
+    print(_dump(recheck(a.snapshot)))
     return 0
 
 
@@ -183,7 +203,17 @@ def build_parser():
     s = sub.add_parser("review", help="새 제안과 유효 결정의 규칙 기반 충돌 검토 (읽기 전용)")
     s.add_argument("input", help="UTF-8 제안 텍스트 파일")
     s.add_argument("--ledger", help="DM 저장소 대신 읽을 Ledger 원장 파일")
+    s.add_argument("--save-review", help="검토 스냅샷을 새 로컬 파일로 저장 (덮어쓰기 없음)")
     s.set_defaults(func=cmd_review)
+    s = sub.add_parser("supersede", help="현재 accepted 결정을 사람 승인으로 대체")
+    s.add_argument("target")
+    s.add_argument("candidate")
+    s.add_argument("--reviewer", required=True)
+    s.add_argument("--reason", required=True)
+    s.set_defaults(func=cmd_supersede)
+    s = sub.add_parser("recheck", help="스냅샷의 동일 제안을 현재 결정으로 재검사")
+    s.add_argument("snapshot")
+    s.set_defaults(func=cmd_recheck)
     return p
 
 

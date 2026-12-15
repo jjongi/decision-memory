@@ -3,8 +3,8 @@
 LLM 코딩 에이전트와 오래 작업할 때, **이미 승인한 설계 결정을 잊고 뒤집는 문제**를 막기 위한 도구입니다.
 결정을 "결정 · 근거 · 대안 · 영향 범위 · 증거 · 상태" 단위로 기록하고, 이후 새 제안이 그 결정과 어긋나면 근거와 함께 알려 주는 것이 목표입니다.
 
-> 현재 단계 : **첫 마일스톤 (v0.1)**. 결정 기록 · 저장 · 조회와 평가 기반, Ledger 읽기 전용 연동과 규칙 기반 충돌 검토를 구현했습니다.
-> 대체 승인과 새 세션 재검사는 다음 단계입니다. → [로드맵](#로드맵)
+> 현재 단계 : **로드맵 1–4단계 MVP**. 결정 기록 · 저장 · 조회와 평가 기반, Ledger 읽기 전용 연동과 규칙 기반 충돌 검토를 구현했습니다.
+> 대체 승인 이력과 새 프로세스 재검사까지 지원합니다. → [로드맵](#로드맵)
 
 ## Why
 에이전트는 세션이 바뀌거나 컨텍스트가 압축되면 예전에 합의한 결정과 그 이유를 모릅니다.
@@ -100,7 +100,7 @@ python eval/evaluate.py out/pred.jsonl
 | 1 | 스키마 · 골든셋 · 수직 슬라이스 · 평가 기반 | 완료 (추출 F1 0.71로 목표 0.75 미달 : [평가 결과](docs/eval_plan.md#결과)) |
 | 2 | 강의 Ledger(simple_ledger)의 결정을 읽어 오기 | 구현 (읽기 전용, 합성 원장 검증) |
 | 3 | 새 제안 ↔ 유효한 결정 충돌 검토 (근거 · 신뢰도) | 구현 (제한된 규칙, 합성 시나리오 검증) |
-| 4 | 대체 승인 기록, 새 세션 재검사, 결과가 바뀐 이유 표시 | 예정 |
+| 4 | 대체 승인 기록, 새 세션 재검사, 결과가 바뀐 이유 표시 | 구현 (합성 시나리오·새 프로세스 검증) |
 
 ## Ledger 결정 읽기 (로드맵 2단계)
 
@@ -174,3 +174,41 @@ python -m decision_memory review proposal.txt --ledger path/to/.ledger/ledger.js
 0입니다. 입력 오류만 1이며 자동 차단·승인·원장 변경·외부 호출을 하지 않습니다.
 
 검증과 한계는 [3단계 검증 기록](docs/milestone3.md)에 있습니다.
+
+## 대체 승인과 새 세션 재검사 (로드맵 4단계)
+
+다음은 합성 예시로 별도 로컬 저장소에서 승인 전후를 재현하는 명령입니다.
+`out/demo4-store`와 `out/demo4-review.json`이 없는 상태에서 한 줄씩 실행하세요.
+
+```
+python -m decision_memory --store out/demo4-store add examples/inputs/decision_before.json --accept --reviewer owner
+python -m decision_memory --store out/demo4-store review examples/inputs/proposal_storage.txt --save-review out/demo4-review.json
+python -m decision_memory --store out/demo4-store supersede D-001 examples/inputs/decision_after.json --reviewer owner --reason "조회 방식 변경"
+python -m decision_memory recheck out/demo4-review.json
+```
+
+첫 검토는 D-001과의 `conflict_candidate`이며, 대체 후에는 D-001 경고가 제외되고
+새 D-002 관련 `needs_review`가 나옵니다. SQLite로 바꾸자는 제안과 현재 SQLite 결정의
+관련 표현이 남아 사람 검토가 필요하기 때문입니다. 재검사 결과는 대체 승인자·시각·이유와
+이전/현재 결과, 사라진 경고·새 경고·변경된 경고를 보여 줍니다. 새 터미널에서 같은
+`recheck` 명령을 실행해도 저장된 제안과 최신 원장으로 재검사합니다.
+
+- `supersede`는 현재 accepted 결정 하나만 대상으로 하며 ID·reviewer 없는 proposed 후보를 받습니다.
+  `--reviewer`와 `--reason`은 공백이 아닌 값이 필수입니다. 새 ID와 supersedes 관계를 부여하고,
+  새 결정 accepted / 이전 결정 superseded를 사건 한 줄로 기록합니다. 기존 줄은 수정하지 않습니다.
+- `add --accept`로 supersedes 관계를 승인하는 우회는 거절합니다. 대체는 전용 명령을 사용하세요.
+  Ledger 원장은 계속 읽기 전용이며 대체 승인은 DM 저장소에만 적용합니다.
+- 검토 결과 저장은 `--save-review`를 지정했을 때만 수행합니다. 스냅샷에는 제안 원문·근거·
+  결정 스냅샷·출처의 절대 경로·규칙 지문·해시가 포함됩니다. `out/`은 git 제외 경로입니다.
+  개인정보 없는 입력으로 사용하고, 실제 원문이 담긴 스냅샷을 공개 저장소에 추가하지 마세요.
+- 기존 스냅샷을 덮어쓰지 않습니다. 두 번째 저장은 다른 파일명을 사용하세요.
+- `recheck`는 스냅샷의 동일 제안과 기록된 원장 경로를 사용합니다. 입력 원문을 다시 받지 않고
+  DM_STORE 환경변수로 출처를 바꾸지 않습니다. 경로가 이동되면 새 검토 스냅샷을 만드세요.
+- 원장/결정/규칙 변경을 각각 표시합니다. 규칙이 바뀌면 직접 비교 제한을 표시하고,
+  여러 변경 요인이 있으면 단일 원인으로 단정하지 않습니다. 원장 앞부분의 이력이 바뀌었으면
+  승인 사건을 이어진 변경 근거로 연결하지 않습니다.
+- `reproducible=true`는 원장·결정·규칙 입력이 같고 검토 결과도 같은 경우입니다.
+  경고가 사라져도 자동 승인·안전 판정은 하지 않습니다. 경고와 재검사 차이는 종료 코드 0,
+  잘못된 입력·손상된 스냅샷·없는 원장은 1입니다.
+
+형식·검증·한계는 [4단계 기록](docs/milestone4.md)을 참고하세요.
